@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo - RAG</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    max-width: 720px; margin: 0 auto; padding: 2rem 1rem;
+    background: #fafafa; color: #1a1a1a;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .header-link { font-size: 0.85rem; margin-bottom: 2rem; display: block; color: #2563eb; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+  textarea, input[type=text] {
+    width: 100%; padding: 0.6rem; font-size: 0.95rem;
+    border: 1px solid #ccc; border-radius: 6px;
+    font-family: inherit;
+  }
+  textarea { min-height: 100px; resize: vertical; }
+  button {
+    margin-top: 0.5rem; padding: 0.5rem 1.2rem; font-size: 0.95rem;
+    background: #2563eb; color: #fff; border: none; border-radius: 6px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  button:hover:not(:disabled) { background: #1d4ed8; }
+  .result {
+    margin-top: 0.75rem; padding: 0.75rem; border-radius: 6px;
+    background: #fff; border: 1px solid #ddd; white-space: pre-wrap;
+  }
+  .result.success { border-color: #22c55e; }
+  .result.error { border-color: #ef4444; color: #b91c1c; }
+  hr { margin: 2rem 0; border: none; border-top: 1px solid #ddd; }
+  .status { font-size: 0.85rem; color: #666; margin-top: 0.3rem; }
+</style>
+</head>
+<body>
+<h1>RAG Demo</h1>
+<a class="header-link" href="/review.html">Review Data Store</a>
+
+<section>
+  <h2>Ingest Text</h2>
+  <textarea id="docContent" placeholder="Paste document content here..."></textarea>
+  <button id="ingestBtn">Ingest</button>
+  <div id="ingestResult" class="status"></div>
+</section>
+
+<section>
+  <h2>Upload PDF</h2>
+  <input type="file" id="pdfFile" accept=".pdf">
+  <button id="uploadBtn">Upload</button>
+  <div id="uploadResult" class="status"></div>
+</section>
+
+<hr>
+
+<section>
+  <h2>Ask a Question</h2>
+  <input type="text" id="question" placeholder="e.g. Where do Anacletus and Birba live?">
+  <button id="askBtn">Ask</button>
+  <div id="askResult" class="status"></div>
+</section>
+
+<script>
+const docContent = document.getElementById('docContent');
+const ingestBtn = document.getElementById('ingestBtn');
+const ingestResult = document.getElementById('ingestResult');
+const pdfFile = document.getElementById('pdfFile');
+const uploadBtn = document.getElementById('uploadBtn');
+const uploadResult = document.getElementById('uploadResult');
+const question = document.getElementById('question');
+const askBtn = document.getElementById('askBtn');
+const askResult = document.getElementById('askResult');
+
+ingestBtn.addEventListener('click', async () => {
+  const content = docContent.value.trim();
+  if (!content) return;
+  ingestBtn.disabled = true;
+  ingestResult.textContent = 'Ingesting...';
+  ingestResult.className = 'status';
+  try {
+    const res = await fetch('/api/documents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    const data = await res.json();
+    ingestResult.textContent = data.status || 'OK';
+    ingestResult.className = 'result success';
+  } catch (e) {
+    ingestResult.textContent = 'Error: ' + e.message;
+    ingestResult.className = 'result error';
+  } finally {
+    ingestBtn.disabled = false;
+  }
+});
+
+uploadBtn.addEventListener('click', async () => {
+  const file = pdfFile.files[0];
+  if (!file) return;
+  uploadBtn.disabled = true;
+  uploadResult.textContent = 'Uploading...';
+  uploadResult.className = 'status';
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/documents/upload', {
+      method: 'POST',
+      body: form
+    });
+    const data = await res.json();
+    uploadResult.textContent = data.status || 'Uploaded';
+    uploadResult.className = 'result success';
+  } catch (e) {
+    uploadResult.textContent = 'Error: ' + e.message;
+    uploadResult.className = 'result error';
+  } finally {
+    uploadBtn.disabled = false;
+  }
+});
+
+askBtn.addEventListener('click', async () => {
+  const q = question.value.trim();
+  if (!q) return;
+  askBtn.disabled = true;
+  askResult.textContent = 'Thinking...';
+  askResult.className = 'status';
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q })
+    });
+    const data = await res.json();
+    askResult.textContent = data.answer;
+    askResult.className = 'result success';
+  } catch (e) {
+    askResult.textContent = 'Error: ' + e.message;
+    askResult.className = 'result error';
+  } finally {
+    askBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
