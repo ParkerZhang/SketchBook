@@ -21,70 +21,124 @@
     cursor: pointer;
   }
   button:disabled { opacity: 0.6; cursor: not-allowed; }
-  .count { margin: 1rem 0; font-size: 0.9rem; color: #555; }
-  .doc {
-    background: #fff; border: 1px solid #ddd; border-radius: 6px;
-    padding: 0.75rem 1rem; margin-bottom: 0.75rem;
+  .panel {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+    padding: 1rem 1.25rem; margin-bottom: 1.5rem;
+    height: 350px;
+    display: flex;
+    flex-direction: column;
   }
-  .doc .id { font-size: 0.75rem; color: #999; font-family: monospace; word-break: break-all; margin-bottom: 0.3rem; }
-  .doc .text { white-space: pre-wrap; font-size: 0.95rem; }
-  .doc .meta { font-size: 0.8rem; color: #888; margin-top: 0.4rem; }
-  .empty { text-align: center; padding: 3rem; color: #888; }
-  .error { color: #b91c1c; background: #fee; padding: 0.75rem; border-radius: 6px; }
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid #ddd;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.75rem;
+    flex-shrink: 0;
+  }
+  .section-header h2 { font-size: 1.1rem; margin: 0; }
+  .count { font-size: 0.9rem; color: #666; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0.75rem;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .panel .empty {
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .doc {
+    background: #f9f9f9; border: 1px solid #eee; border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    align-self: start;
+  }
+  .doc .id { font-size: 0.7rem; color: #999; font-family: monospace; word-break: break-all; margin-bottom: 0.2rem; }
+  .doc .text { white-space: pre-wrap; font-size: 0.9rem; }
+  .doc .meta { font-size: 0.8rem; color: #888; margin-top: 0.3rem; }
+  .empty { text-align: center; padding: 2rem; color: #888; }
 </style>
 </head>
 <body>
 <h1>RAG Data Store</h1>
 <p><a href="/">Back to Demo</a></p>
-<button id="refreshBtn" onclick="loadDocs()">Refresh</button>
+<button id="refreshBtn" onclick="loadAll()">Refresh All</button>
 <span id="loading" style="display:none">Loading...</span>
-<div id="count" class="count"></div>
-<div id="list"></div>
+
+<div class="panel" id="panel-vector-store">
+  <div class="section-header">
+    <h2>Vector Store Documents</h2>
+    <span id="vec-count" class="count">0 documents</span>
+  </div>
+  <div id="vec-list" class="grid"></div>
+</div>
+
+<div class="panel" id="panel-employees">
+  <div class="section-header">
+    <h2>Employees</h2>
+    <span id="emp-count" class="count">0 employees</span>
+  </div>
+  <div id="emp-list" class="grid"></div>
+</div>
+
+<div class="panel" id="panel-people">
+  <div class="section-header">
+    <h2>People</h2>
+    <span id="pep-count" class="count">0 people</span>
+  </div>
+  <div id="pep-list" class="grid"></div>
+</div>
+
+<div class="panel" id="panel-profiles">
+  <div class="section-header">
+    <h2>Profiles</h2>
+    <span id="pro-count" class="count">0 profiles</span>
+  </div>
+  <div id="pro-list" class="grid"></div>
+</div>
 
 <script>
-async function loadDocs() {
-  const refreshBtn = document.getElementById('refreshBtn');
+function loadPanel(name) {
+  const el = document.getElementById('panel-' + name);
+  if (!el) return;
+  fetch('/api/panels/' + name)
+    .then(r => r.text())
+    .then(html => { el.outerHTML = html; })
+    .catch(e => console.error('Failed to load panel ' + name, e));
+}
+
+async function loadAll() {
+  const btn = document.getElementById('refreshBtn');
   const loading = document.getElementById('loading');
-  const count = document.getElementById('count');
-  const list = document.getElementById('list');
-
-  refreshBtn.disabled = true;
+  btn.disabled = true;
   loading.style.display = 'inline';
-  list.innerHTML = '';
-
   try {
-    const res = await fetch('/api/documents');
-    if (!res.ok) throw new Error(res.statusText);
-    const docs = await res.json();
-
-    count.textContent = docs.length + ' document' + (docs.length === 1 ? '' : 's');
-
-    if (docs.length === 0) {
-      list.innerHTML = '<div class="empty">No documents in the store.</div>';
-    } else {
-      list.innerHTML = docs.map(doc => `
-        <div class="doc">
-          <div class="id">${doc.id}</div>
-          <div class="text">${escapeHtml(doc.text)}</div>
-          ${doc.score != null ? `<div class="meta">score: ${doc.score.toFixed(4)}</div>` : ''}
-        </div>
-      `).join('');
-    }
+    const panels = ['vector-store', 'employees', 'people', 'profiles'];
+    const results = await Promise.all(panels.map(p =>
+      fetch('/api/panels/' + p).then(r => r.text())
+    ));
+    panels.forEach((p, i) => {
+      const el = document.getElementById('panel-' + p);
+      if (el) el.outerHTML = results[i];
+    });
   } catch (e) {
-    list.innerHTML = '<div class="error">Error: ' + e.message + '</div>';
+    console.error(e);
+    alert('Error loading data: ' + e.message);
   } finally {
-    refreshBtn.disabled = false;
+    btn.disabled = false;
     loading.style.display = 'none';
   }
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+loadAll();
 
-loadDocs();
+const eventSource = new EventSource('/api/events');
+eventSource.addEventListener('employees-loaded', () => loadPanel('employees'));
+eventSource.addEventListener('people-loaded', () => loadPanel('people'));
+eventSource.addEventListener('profiles-rebuilt', () => loadPanel('profiles'));
+eventSource.onerror = () => console.warn('SSE connection error, will auto-reconnect');
 </script>
 </body>
 </html>

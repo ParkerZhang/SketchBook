@@ -74,17 +74,44 @@ public class CsvTesterService {
             log.error("Failed to create tester data directories", e);
             return;
         }
-        executor = Executors.newScheduledThreadPool(3);
-        executor.scheduleWithFixedDelay(this::generatePeopleFile, 2, 3, TimeUnit.SECONDS);
-        executor.scheduleWithFixedDelay(this::generateEmployeeFile, 4, 3, TimeUnit.SECONDS);
+        executor = Executors.newScheduledThreadPool(2);
+        executor.scheduleWithFixedDelay(this::burstCycle, 2, 30, TimeUnit.SECONDS);
         executor.scheduleWithFixedDelay(this::validateProfiles, 10, 15, TimeUnit.SECONDS);
-        log.info("CSV tester started");
+        log.info("CSV tester started (burst mode: 5 files every 30s)");
+    }
+
+    void burstCycle() {
+        if (stopped) return;
+        log.info("Burst: generating files rapidly");
+        for (int i = 0; i < 5; i++) {
+            if (stopped) return;
+            generatePeopleFile();
+            generateEmployeeFile();
+            if (i < 4) sleep(800);
+        }
+        log.info("Burst complete, pausing...");
+    }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            stopped = true;
+            Thread.currentThread().interrupt();
+        }
     }
 
     @PreDestroy
     void stop() {
         stopped = true;
-        executor.shutdown();
+        if (executor != null) {
+            executor.shutdownNow();
+            try {
+                executor.awaitTermination(3, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     void generatePeopleFile() {

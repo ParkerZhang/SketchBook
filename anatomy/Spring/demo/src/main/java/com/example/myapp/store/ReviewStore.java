@@ -9,14 +9,24 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.myapp.csv.EmployeeStore;
+import com.example.myapp.csv.PersonStore;
+import com.example.myapp.csv.ProfileService;
+
 @RestController
 @RequestMapping("/api")
 public class ReviewStore {
 
     private final VectorStore vectorStore;
+    private final EmployeeStore employeeStore;
+    private final PersonStore personStore;
+    private final ProfileService profileService;
 
-    public ReviewStore(VectorStore vectorStore) {
+    public ReviewStore(VectorStore vectorStore, EmployeeStore employeeStore, PersonStore personStore, ProfileService profileService) {
         this.vectorStore = vectorStore;
+        this.employeeStore = employeeStore;
+        this.personStore = personStore;
+        this.profileService = profileService;
     }
 
     @GetMapping("/documents")
@@ -33,5 +43,14 @@ public class ReviewStore {
                 "score", doc.getScore()
             ))
             .toList();
+    }
+
+    @GetMapping("/memory-stores")
+    Map<String, Object> listMemoryStores() {
+        return Map.of(
+            "employees", employeeStore.findAllEmployees(),
+            "people", personStore.findAllPeople(),
+            "profiles", profileService.findAll()
+        );
     }
 }

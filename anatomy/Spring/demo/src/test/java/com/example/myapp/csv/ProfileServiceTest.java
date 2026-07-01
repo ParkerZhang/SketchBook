@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ class ProfileServiceTest {
             new PersonFileWatcher(peopleDir.toString(), archiveDir.toString()),
             employeeStore,
             publisher);
-        profileService = new ProfileService(personStore, publisher);
+        profileService = new ProfileService(personStore, publisher, Duration.ZERO);
     }
 
     @Test

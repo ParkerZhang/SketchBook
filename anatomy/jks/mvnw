@@ -1,0 +1,20 @@
+#!/bin/sh
+# Maven Wrapper - bootstraps Maven if not installed
+set -e
+
+BASEDIR=$(dirname "$0")
+BASEDIR=$(cd "$BASEDIR" && pwd)
+
+# Use pre-cached Maven if available
+MVN_BIN=$(find "$HOME/.m2/wrapper/dists" -name "mvn" -type f 2>/dev/null | head -1)
+if [ -z "$MVN_BIN" ]; then
+    # Try system PATH
+    MVN_BIN=$(which mvn 2>/dev/null || echo "")
+fi
+
+if [ -z "$MVN_BIN" ]; then
+    echo "No Maven installation found. Install Maven first."
+    exit 1
+fi
+
+exec "$MVN_BIN" -f "$BASEDIR/pom.xml" "$@"

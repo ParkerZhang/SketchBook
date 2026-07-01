@@ -7,6 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 @Service
 public class PersonStore {
@@ -36,12 +37,29 @@ public class PersonStore {
         loadPeople();
     }
 
+    @PreDestroy
+    public void onShutdown() {
+        var count = loadPeople().size();
+        if (count > 0) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).info("Shutdown: processed {} remaining people", count);
+        }
+    }
+
     public List<Person> loadPeople() {
         synchronized (lock) {
             people = personWatcher.processAll();
         }
         eventPublisher.publishEvent(new DataLoadedEvent(this));
         return people;
+    }
+
+    public Person findById(int index) {
+        synchronized (lock) {
+            if (index < 0 || index >= people.size()) {
+                return null;
+            }
+            return people.get(index);
+        }
     }
 
     public List<Person> findAllPeople() {
