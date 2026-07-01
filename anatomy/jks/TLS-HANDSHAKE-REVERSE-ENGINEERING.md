@@ -74,12 +74,13 @@ Kafka domain: ca (C1:42) ─signs→ kafkaserver (5B:9D)
 
 [5] Produced CertificateRequest                  [5] Consuming CertificateRequest
     → WRITE: TLSv1.3 handshake (204B)
-                                                 "certificate_authorities": [
-    ┌────────────────────────────────────────────────────────────────────
-    │  1) CN=PoC CA, O=PoC, L=NY, C=US     <── alias "ca"    (E2:2E) in server.jks
-    │  2) CN=localhost, O=PoC, L=NY, C=US   <── alias "server" (8D:A8) in server.jks
-    └────────────────────────────────────────────────────────────────────
-                                                 ]
+    Server populates certificate_authorities       "certificate_authorities": [
+    from its truststore (trustedCertEntry          ┌────────────────────────────────────────────────────────────────────
+    subjects) plus its own cert chain subjects:   │  1) CN=PoC CA, O=PoC, L=NY, C=US  ← from trusted cert "ca"
+     ┌─────────────────────────────────────────   │  2) CN=localhost, O=PoC, L=NY, C=US ← from server's own cert
+     │ trusted cert "ca"    subject = CN=PoC CA   └────────────────────────────────────────────────────────────────────
+     │ server cert          subject = CN=localhost]
+     └─────────────────────────────────────────
 
 [6] matching alias: server                       [6] Consuming server Certificate
     Produced server Certificate                      "subject": "CN=localhost, O=PoC, L=NY, C=US"
@@ -135,10 +136,12 @@ Kafka domain: ca (C1:42) ─signs→ kafkaserver (5B:9D)
 
 ## 3. MQ CertificateRequest → Certificate_authorities
 
-| DN in `certificate_authorities` | <span style="color: #2ecc71">Alias</span> in <span style="color: #3498db">server.jks</span> | Type |
+The server reads every **trustedCertEntry** subject DN from its truststore, plus the subject DNs from its own certificate chain, and sends them as `certificate_authorities`.
+
+| DN in `certificate_authorities` | Source in <span style="color: #3498db">server.jks</span> | Entry type |
 |---|---|---|
-| `CN=PoC CA, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">ca</span> (E2:2E) | trusted CA root |
-| `CN=localhost, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">server</span> (8D:A8) | server's own cert |
+| `CN=PoC CA, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">ca</span> (E2:2E) | trustedCertEntry (truststore subject) |
+| `CN=localhost, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">server</span> (8D:A8) | PrivateKeyEntry (server cert subject) |
 
 ---
 
@@ -155,9 +158,9 @@ Kafka domain: ca (C1:42) ─signs→ kafkaserver (5B:9D)
 
 ## 5. How `SunX509KeyManagerImpl` works
 
-1. <span style="color: #3498db">Server</span> sends `CertificateRequest` with `certificate_authorities` list of acceptable CA DNs.
+1. <span style="color: #3498db">Server</span> populates `certificate_authorities` from the **subject DNs** of all trustedCertEntry entries in its truststore, plus the subject DNs from its own certificate chain. This list is sent in the `CertificateRequest`.
 2. Client's `SunX509KeyManagerImpl` iterates all private key entries in the keystore.
-3. For each entry, it compares the **issuer** DN against each DN in the server's list (exact X500Principal DER match).
+3. For each entry, it compares the leaf cert's **issuer** DN against each DN in the server's list (exact X500Principal DER match).
 4. The **first matching** <span style="color: #2ecc71">alias</span> is selected.
 5. The selected alias's full certificate chain (leaf + CA root) is sent back.
 
@@ -187,13 +190,14 @@ Kafka domain: ca (C1:42) ─signs→ kafkaserver (5B:9D)
                                                  [4] READ: change_cipher_spec
                                                      Consuming EncryptedExtensions
 
-                                                 [5] Consuming CertificateRequest
-                                                     "certificate_authorities": [
-    ┌────────────────────────────────────────────────────────────────────
-    │  1) CN=Kafka PoC CA, O=PoC, L=NY, C=US  <── alias "ca" (C1:42) in kafka-server.jks
-    │  2) CN=localhost, O=PoC, L=NY, C=US      <── alias "kafkaserver" (5B:9D) in kafka-server.jks
-    └────────────────────────────────────────────────────────────────────
-                                                     ]
+                                                  [5] Consuming CertificateRequest
+                                                  Server populates certificate_authorities    "certificate_authorities": [
+                                                  from its truststore (trustedCertEntry      ┌────────────────────────────────────────────────────────────────────
+                                                  subjects) plus its own cert chain subjects:│  1) CN=Kafka PoC CA, O=PoC, L=NY, C=US  ← from trusted cert "ca"
+                                                   ┌──────────────────────────────────────── │  2) CN=localhost, O=PoC, L=NY, C=US      ← from kafkaserver's cert
+                                                   │ trusted cert "ca"    subject = CN=Kafka PoC CA  └────────────────────────────────────────────────────────────────────
+                                                   │ kafkaserver cert     subject = CN=localhost
+                                                   └──────────────────────────────────────── ]
 
 [6] matching alias: kafkaserver                  [6] Consuming server Certificate
     Produced server Certificate                      "subject": "CN=localhost, O=PoC, L=NY, C=US"
@@ -246,10 +250,12 @@ Kafka domain: ca (C1:42) ─signs→ kafkaserver (5B:9D)
 
 ## 7. Kafka CertificateRequest → Certificate_authorities
 
-| DN in `certificate_authorities` | <span style="color: #2ecc71">Alias</span> in <span style="color: #3498db">kafka-server.jks</span> | Type |
+Same mechanism as MQ: the server reads every **trustedCertEntry** subject DN from its truststore, plus the subject DNs from its own certificate chain.
+
+| DN in `certificate_authorities` | Source in <span style="color: #3498db">kafka-server.jks</span> | Entry type |
 |---|---|---|
-| `CN=Kafka PoC CA, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">ca</span> (C1:42) | trusted CA root |
-| `CN=localhost, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">kafkaserver</span> (5B:9D) | server's own cert |
+| `CN=Kafka PoC CA, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">ca</span> (C1:42) | trustedCertEntry (truststore subject) |
+| `CN=localhost, O=PoC, L=NY, C=US` | <span style="color: #2ecc71">kafkaserver</span> (5B:9D) | PrivateKeyEntry (server cert subject) |
 
 ---
 
