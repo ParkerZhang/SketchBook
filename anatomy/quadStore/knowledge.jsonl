@@ -1,0 +1,4 @@
+["Ada Lovelace","is_a","person","article.txt"]
+["Ada Lovelace","worked_with","Charles Babbage","article.txt"]
+["Charles Babbage","is_a","person","article.txt"]
+["Charles Babbage","collaborated_on_idea_for","Analytical Engine","article.txt"]
