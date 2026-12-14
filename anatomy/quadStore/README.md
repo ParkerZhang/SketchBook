@@ -93,6 +93,20 @@ Other filters are `--predicate` and `--object`. For example, to find every fact
 where Ada Lovelace is the subject, omit the context option. The CLI prints
 matching quads and a result count, or `No matching quads.` when nothing matches.
 
+## Run and debug tests in VS Code
+
+Open this Maven project in VS Code with the Extension Pack for Java installed.
+Open `ArticleIngestionTest.java` and use the **Run Test** or **Debug Test**
+CodeLens above a test method (or use the Testing view). These tests use a
+mock Ollama HTTP endpoint, so debugging them does not require Ollama to run.
+The sample article fixture is `src/test/resources/sample-article.txt`.
+
+Run just these article-ingestion tests from a terminal with:
+
+```sh
+mvn -Dtest=ArticleIngestionTest test
+```
+
 ## Use the store
 
 ```java
